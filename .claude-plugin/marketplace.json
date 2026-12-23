@@ -1,0 +1,5 @@
+{
+  "name": "job-clock",
+  "owner": { "name": "Dee-Finitive" },
+  "plugins": [{ "name": "job-clock", "source": "./" }]
+}

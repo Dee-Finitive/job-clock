@@ -1,0 +1,7 @@
+{
+  "name": "job-clock",
+  "version": "1.0.0",
+  "description": "Tracks time per job above your message box, pauses when you step away, and asks before starting again",
+  "license": "MIT",
+  "types": "./types/index.d.ts"
+}
