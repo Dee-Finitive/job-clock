@@ -5,7 +5,14 @@
 export const SETTINGS = {
   /** Your brand colors, each written as # and six characters. */
   colors: {
-    /** The dark block behind the clock's words. */
+    /**
+     * Fills the whole bar, such as '#101010'. Leave it null for the app's own
+     * background. The app draws the screens you type in, so those stay unfilled.
+     */
+    bar: null as string | null,
+    /** The words and button outlines on a filled bar. Unused while bar is null. */
+    barText: '#F9FAFB',
+    /** The dark block behind the clock's words, while bar is null. */
     label: '#1F2937',
     /** The words on the dark block, when the clock is off. */
     labelText: '#F9FAFB',

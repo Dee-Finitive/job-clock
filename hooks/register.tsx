@@ -5,7 +5,7 @@ import { SETTINGS } from '../settings'
 import type { Book, Kind, Stretch } from '../types'
 import {
   EMPTY_BOOK, addOutside, clockOf, countGap, csv, describe, finish, inChat, include, parseLength, pause, pauseOthers,
-  removeEntry, settle, soundsLikeBreak, start, touch, viewOf, words,
+  removeEntry, settle, soundsLikeBreak, start, total, touch, viewOf, words,
 } from './clock'
 import type { Step } from './clock'
 
@@ -13,10 +13,10 @@ const KEY = 'clocks'
 const PAGE = 4
 const COLORS = SETTINGS.colors
 const LOOKS = COLORS.chats
-/** The color circle's size in pixels. Its thin dark ring keeps a pale color visible on white. */
+/** The color circle's size in pixels. Its thin ring keeps it visible on any bar. */
 const DOT = 18
 const dot = (fill: string) =>
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 18 18" width="${DOT}" height="${DOT}"><circle cx="9" cy="9" r="7.75" fill="${fill}" stroke="${COLORS.label}" stroke-width="1.5"/></svg>`
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 18 18" width="${DOT}" height="${DOT}"><circle cx="9" cy="9" r="7.75" fill="${fill}" stroke="${COLORS.bar === null ? COLORS.label : COLORS.barText}" stroke-width="1.5"/></svg>`
 const PEOPLE = ['composer', 'bridge', 'sdk', 'unclassified']
 
 const view = atom({ plugin: 'job-clock', key: 'view' } as const, null)
@@ -182,40 +182,59 @@ export const register: Register = on => {
     const entries = now.entries ?? []
     const added = now.lastAdded
     const others = now.others ?? []
+    const { bar, barText } = COLORS
+    const plainText = bar === null ? {} : { color: barText }
+    const quiet = bar === null ? ({ dimColor: true } as const) : { color: barText }
     const frame = {
       borderStyle: 'round', borderColor: look.outline, paddingX: 'sm', paddingY: 'xs', gap: 'sm',
+      ...(bar === null ? {} : { backgroundColor: bar }),
     } as const
+    /** The app draws a text field for its own background, so a panel with one stays unfilled. */
+    const typing = { ...frame, backgroundColor: undefined } as const
     const row = { ...frame, flexWrap: 'wrap', alignItems: 'center' } as const
     /** A round border in the fill's own color rounds its corners; a terminal would draw it as lines. */
     const filled = (color: string) =>
       e.surface === 'terminal'
         ? { backgroundColor: color }
         : ({ backgroundColor: color, borderStyle: 'round', borderColor: color } as const)
-    /** This chat's color on the dark block while it runs or asks; the dark block alone when off. */
-    const label = (text: string, kind: 'asks' | 'tells' | 'runs' = 'tells') => (
-      <Box {...filled(COLORS.label)} paddingX="sm" paddingY="xs" gap="xs">
-        {kind !== 'tells' ? (
-          <Box {...filled(look.fill)} paddingX="sm">
+    /** The app's own buttons can vanish on a filled bar, so there each draws its face as an outlined pill. */
+    const chrome = bar === null ? {} : ({ plain: true } as const)
+    const face = (text: string) =>
+      bar === null ? (
+        text
+      ) : e.surface === 'terminal' ? (
+        <Text color={barText} backgroundColor={bar}>[{text}]</Text>
+      ) : (
+        <Box backgroundColor={bar} borderStyle="round" borderColor={barText} paddingX="sm" paddingY={0}>
+          <Text color={barText}>{text}</Text>
+        </Box>
+      )
+    /** On a filled bar the words need no block of their own behind them. */
+    const block = (words: any) =>
+      bar === null ? <Box {...filled(COLORS.label)} paddingX="sm" paddingY="xs">{words}</Box> : words
+    /** This chat's color while it runs or asks; plain words when off. */
+    const label = (text: string, kind: 'asks' | 'tells' | 'runs' = 'tells') =>
+      block(
+        kind === 'tells' ? (
+          <Text bold color={bar === null ? COLORS.labelText : barText}>{text}</Text>
+        ) : (
+          <Box {...filled(look.fill)} paddingX="sm" paddingY={0}>
             <Text bold color={look.text}>{kind === 'runs' ? `● ${text}` : text}</Text>
           </Box>
-        ) : (
-          <Text bold color={COLORS.labelText}>{text}</Text>
-        )}
-      </Box>
-    )
-    /** In a column a box stretches; this keeps the dark block to its text. */
+        ),
+      )
+    /** In a column a box stretches; this keeps the color to its text. */
     const heading = (text: string) => <Box alignSelf="flex-start">{label(text, 'asks')}</Box>
     const named = others.length > 3 ? `${others.slice(0, 3).join(', ')} and ${others.length - 3} more` : others.join(', ')
     /** Clocks in other chats keep running until paused there, or from here. */
     const elsewhere = () =>
       others.length > 0 && (
         <Box gap="sm" flexWrap="wrap" alignItems="center">
-          <Text dimColor>Also running in other chats: {named}</Text>
+          <Text {...quiet}>Also running in other chats: {named}</Text>
           <Button
             key="pause-others"
             label={others.length === 1 ? 'Pause that one' : 'Pause the others'}
-            onPress={() => changeBook($, pauseOthers)}
-          />
+            onPress={() => changeBook($, pauseOthers)} {...chrome}>{face(others.length === 1 ? 'Pause that one' : 'Pause the others')}</Button>
         </Box>
       )
     const colorButton = () => (
@@ -228,17 +247,16 @@ export const register: Register = on => {
         {'Svg' in ui ? <ui.Svg source={dot(look.fill)} alt="" width={DOT} height={DOT} /> : <Text color={look.fill}>●</Text>}
       </Button>
     )
-    const finishButton = () => <Button key="finish" label="Finish job" onPress={() => act($, finish)} />
+    const finishButton = () => <Button key="finish" label="Finish job" onPress={() => act($, finish)} {...chrome}>{face('Finish job')}</Button>
     const logButton = () =>
       entries.length > 0 && (
-        <Button key="log" label="Time log" onPress={() => update($, logView, () => ({ page: 0, picked: null }))} />
+        <Button key="log" label="Time log" onPress={() => update($, logView, () => ({ page: 0, picked: null }))} {...chrome}>{face('Time log')}</Button>
       )
     const addButton = (name = 'Add outside work') => (
       <Button
         key="outside"
         label={name}
-        onPress={() => update($, outside, () => ({ job, kind: null, error: null }))}
-      />
+        onPress={() => update($, outside, () => ({ job, kind: null, error: null }))} {...chrome}>{face(name)}</Button>
     )
 
     if (open !== null && open.picked !== null) {
@@ -247,11 +265,11 @@ export const register: Register = on => {
       return (
         <Box flexDirection="column" {...frame}>
           {heading('Remove this entry for good?')}
-          <Text>{describe(picked)}</Text>
-          <Text dimColor>It leaves your totals and the time log file. This cannot be undone.</Text>
+          <Text {...plainText}>{describe(picked)}</Text>
+          <Text {...quiet}>It leaves your totals and the time log file. This cannot be undone.</Text>
           <Box gap="sm" flexWrap="wrap">
-            <Button key="keep-entry" label="Keep it" onPress={() => update($, logView, () => ({ page, picked: null }))} />
-            <Button key="remove-entry" label="Yes, remove it" onPress={() => remove($, picked, page)} />
+            <Button key="keep-entry" label="Keep it" onPress={() => update($, logView, () => ({ page, picked: null }))} {...chrome}>{face('Keep it')}</Button>
+            <Button key="remove-entry" label="Yes, remove it" onPress={() => remove($, picked, page)} {...chrome}>{face('Yes, remove it')}</Button>
           </Box>
         </Box>
       )
@@ -263,17 +281,18 @@ export const register: Register = on => {
 
       return (
         <Box flexDirection="column" {...frame}>
-          <Text bold>Time log, newest first</Text>
+          <Text bold {...plainText}>Time log, newest first</Text>
           {entries.slice(page * PAGE, (page + 1) * PAGE).map((one, i) => (
             <Box key={`entry:${i}`} gap="sm" alignItems="center" justifyContent="space-between">
-              <Text>{describe(one)}</Text>
-              <Button key={`pick:${i}`} label="Remove" onPress={() => update($, logView, () => ({ page, picked: one }))} />
+              <Text {...plainText}>{describe(one)}</Text>
+              <Button key={`pick:${i}`} label="Remove" onPress={() => update($, logView, () => ({ page, picked: one }))} {...chrome}>{face('Remove')}</Button>
             </Box>
           ))}
+          <Text bold {...plainText}>Total: {total(entries)}</Text>
           <Box gap="sm" flexWrap="wrap">
-            {page > 0 && <Button key="newer" label="Newer" onPress={() => turn(page - 1)} />}
-            {(page + 1) * PAGE < entries.length && <Button key="older" label="Older" onPress={() => turn(page + 1)} />}
-            <Button key="close-log" label="Close" onPress={() => update($, logView, () => null)} />
+            {page > 0 && <Button key="newer" label="Newer" onPress={() => turn(page - 1)} {...chrome}>{face('Newer')}</Button>}
+            {(page + 1) * PAGE < entries.length && <Button key="older" label="Older" onPress={() => turn(page + 1)} {...chrome}>{face('Older')}</Button>}
+            <Button key="close-log" label="Close" onPress={() => update($, logView, () => null)} {...chrome}>{face('Close')}</Button>
           </Box>
         </Box>
       )
@@ -287,14 +306,14 @@ export const register: Register = on => {
 
         return name === '' ? undefined : update($, outside, () => ({ ...form, job: name }))
       }
-      const cancel = <Button key="cancel" label="Cancel" onPress={() => update($, outside, () => null)} />
+      const cancel = <Button key="cancel" label="Cancel" onPress={() => update($, outside, () => null)} {...chrome}>{face('Cancel')}</Button>
 
       if (forJob === null) {
         return (
-          <Box flexDirection="column" {...frame}>
+          <Box flexDirection="column" {...typing}>
+            {heading('Which job was the outside work for?')}
             <Input
               key="outside-job"
-              label="Which job was the outside work for?"
               placeholder="Job name, no private client details"
               submitLabel="Next"
               autoFocus
@@ -302,7 +321,7 @@ export const register: Register = on => {
             />
             <Box gap="sm" flexWrap="wrap">
               {[...(job === null ? [] : [job]), ...now.recent].map(name => (
-                <Button key={`for:${name}`} label={name} onPress={() => setJob(name)} />
+                <Button key={`for:${name}`} label={name} onPress={() => setJob(name)} {...chrome}>{face(name)}</Button>
               ))}
               {cancel}
             </Box>
@@ -319,16 +338,15 @@ export const register: Register = on => {
                 <Button
                   key={`kind:${one}`}
                   label={one}
-                  onPress={() => update($, outside, () => ({ ...form, kind: one }))}
-                />
+                  onPress={() => update($, outside, () => ({ ...form, kind: one }))} {...chrome}>{face(one)}</Button>
               ))}
-              <Button key="other-job" label="Different job" onPress={() => update($, outside, () => ({ ...form, job: null }))} />
+              <Button key="other-job" label="Different job" onPress={() => update($, outside, () => ({ ...form, job: null }))} {...chrome}>{face('Different job')}</Button>
               {cancel}
             </Box>
             {added !== null && (
               <Box gap="sm" flexWrap="wrap">
-                <Text dimColor>Last added: {describe(added)}</Text>
-                <Button key="undo" label="Undo it" onPress={() => act($, (c, at) => removeEntry(c, added, at))} />
+                <Text {...quiet}>Last added: {describe(added)}</Text>
+                <Button key="undo" label="Undo it" onPress={() => act($, (c, at) => removeEntry(c, added, at))} {...chrome}>{face('Undo it')}</Button>
               </Box>
             )}
           </Box>
@@ -336,10 +354,10 @@ export const register: Register = on => {
       }
 
       return (
-        <Box flexDirection="column" {...frame}>
+        <Box flexDirection="column" {...typing}>
+          {heading(`How long was the ${kind.toLowerCase()} for ${forJob}?`)}
           <Input
             key="length"
-            label={`How long was the ${kind.toLowerCase()} for ${forJob}?`}
             placeholder="45m, 1h 30m, or 1:30"
             submitLabel="Add"
             autoFocus
@@ -356,10 +374,10 @@ export const register: Register = on => {
 
     if (naming) {
       return (
-        <Box flexDirection="column" {...frame}>
+        <Box flexDirection="column" {...typing}>
+          {heading('What are you working on?')}
           <Input
             key="name"
-            label="What are you working on?"
             placeholder="Job name, no private client details"
             submitLabel="Start"
             autoFocus
@@ -370,10 +388,9 @@ export const register: Register = on => {
               <Button
                 key={`job:${name}`}
                 label={name}
-                onPress={() => begin($, name)}
-              />
+                onPress={() => begin($, name)} {...chrome}>{face(name)}</Button>
             ))}
-            <Button key="cancel" label="Cancel" onPress={() => update($, isNaming, () => false)} />
+            <Button key="cancel" label="Cancel" onPress={() => update($, isNaming, () => false)} {...chrome}>{face('Cancel')}</Button>
           </Box>
         </Box>
       )
@@ -383,8 +400,8 @@ export const register: Register = on => {
       return (
         <Box {...row}>
           {label(`Taking a break? Should we stop the clock on ${job}?`, 'asks')}
-          <Button key="stop" label="Stop the clock" onPress={() => act($, pause)} />
-          <Button key="keep" label="Keep it running" onPress={() => act($, touch)} />
+          <Button key="stop" label="Stop the clock" onPress={() => act($, pause)} {...chrome}>{face('Stop the clock')}</Button>
+          <Button key="keep" label="Keep it running" onPress={() => act($, touch)} {...chrome}>{face('Keep it running')}</Button>
         </Box>
       )
     }
@@ -397,9 +414,9 @@ export const register: Register = on => {
         <Box flexDirection="column" {...frame}>
           {heading(`${rivals.length === 1 ? `${first} is` : `${rivals.length} other jobs are`} also running. How should time on ${job} count?`)}
           <Box gap="sm" flexWrap="wrap">
-            <Button key="count-both" label="Count both separately" onPress={() => update($, isAskingOverlap, () => false)} />
+            <Button key="count-both" label="Count both separately" onPress={() => update($, isAskingOverlap, () => false)} {...chrome}>{face('Count both separately')}</Button>
             {rivals.slice(0, 3).map(name => (
-              <Button key={`include:${name}`} label={`Include it in ${name}`} onPress={() => act($, (c, at) => include(c, name, at))} />
+              <Button key={`include:${name}`} label={`Include it in ${name}`} onPress={() => act($, (c, at) => include(c, name, at))} {...chrome}>{face(`Include it in ${name}`)}</Button>
             ))}
             <Button
               key="only-this"
@@ -407,10 +424,9 @@ export const register: Register = on => {
               onPress={async () => {
                 await changeBook($, pauseOthers)
                 await update($, isAskingOverlap, () => false)
-              }}
-            />
+              }} {...chrome}>{face(rivals.length === 1 ? `Pause ${first}` : 'Pause the others')}</Button>
           </Box>
-          <Text dimColor>Each job gets its full time until you choose.</Text>
+          <Text {...quiet}>Each job gets its full time until you choose.</Text>
         </Box>
       )
     }
@@ -420,9 +436,9 @@ export const register: Register = on => {
         <Box {...row}>
           {label(`Clock on: ${job}, ${words(now.totalMs)}`, 'runs')}
           {colorButton()}
-          <Button key="pause" label="Pause" onPress={() => act($, pause)} />
+          <Button key="pause" label="Pause" onPress={() => act($, pause)} {...chrome}>{face('Pause')}</Button>
           {finishButton()}
-          <Button key="switch" label="Switch job" onPress={() => update($, isNaming, () => true)} />
+          <Button key="switch" label="Switch job" onPress={() => update($, isNaming, () => true)} {...chrome}>{face('Switch job')}</Button>
           {addButton()}
           {logButton()}
           {elsewhere()}
@@ -435,9 +451,9 @@ export const register: Register = on => {
         <Box {...row}>
           {label('Clock is off')}
           {colorButton()}
-          <Button key="new" label="Start a job" onPress={() => update($, isNaming, () => true)} />
+          <Button key="new" label="Start a job" onPress={() => update($, isNaming, () => true)} {...chrome}>{face('Start a job')}</Button>
           {job !== null && (
-            <Button key="resume" label={`Resume ${job}`} onPress={() => begin($, job)} />
+            <Button key="resume" label={`Resume ${job}`} onPress={() => begin($, job)} {...chrome}>{face(`Resume ${job}`)}</Button>
           )}
           {addButton()}
           {logButton()}
@@ -449,19 +465,19 @@ export const register: Register = on => {
     return (
       <Box {...row}>
         {label(
-          `Clock paused: ${job}, ${words(now.totalMs)}. Start it again, or add any outside work hours?`,
+          `Clock paused: ${job}, ${words(now.totalMs)}. Restart it, or add any outside work hours?`,
           'asks',
         )}
         {colorButton()}
-        <Button key="resume" label="Start the clock" onPress={() => begin($, job)} />
+        <Button key="resume" label="Restart clock" onPress={() => begin($, job)} {...chrome}>{face('Restart clock')}</Button>
         {now.gapMs > 0 && (
-          <Button key="count" label={`I was still working (+${words(now.gapMs)})`} onPress={() => act($, countGap)} />
+          <Button key="count" label={`I was still working (+${words(now.gapMs)})`} onPress={() => act($, countGap)} {...chrome}>{face(`I was still working (+${words(now.gapMs)})`)}</Button>
         )}
         {addButton()}
         {logButton()}
-        <Button key="switch" label="Different job" onPress={() => update($, isNaming, () => true)} />
+        <Button key="switch" label="Different job" onPress={() => update($, isNaming, () => true)} {...chrome}>{face('Different job')}</Button>
         {finishButton()}
-        <Button key="later" label="Not now" onPress={() => update($, isHidden, () => true)} />
+        <Button key="later" label="Not now" onPress={() => update($, isHidden, () => true)} {...chrome}>{face('Not now')}</Button>
         {elsewhere()}
       </Box>
     )

@@ -14,7 +14,8 @@ long you spend on each job.
   time you were away. If you were working elsewhere, one click adds it back.
 - **Notices breaks.** Say "taking a break" and it asks whether to stop the clock.
 - **Counts outside work**, such as client calls, that you add by hand.
-- **Lets you fix mistakes.** Open **Time log** to remove an entry.
+- **Shows exact time.** Open **Time log** to see each entry to the second, with a
+  total at the end, and to remove mistakes.
 - **Saves a spreadsheet file** at `~/job-clock/time-log.csv`.
 
 Your time stays on your computer. The clock sends nothing anywhere.
@@ -43,7 +44,8 @@ out of job names, because they are saved in the log file.
 3. **Paste this to Claude**, with your details filled in:
 
    > Customize this job clock by editing settings.ts only. My brand colors are
-   > [colors], one for each chat color. Save my time log at [file path]. My types of outside work are
+   > [colors], one for each chat color. Fill the bar with [color, or "leave it
+   > as it is"]. Save my time log at [file path]. My types of outside work are
    > [list]. Pause after [number] minutes. Then run
    > `claude plugin test .` and fix any setting that fails.
 
@@ -56,7 +58,9 @@ Prefer to do it by hand? Everything is in [settings.ts](settings.ts):
 
 | Setting | What it changes |
 | --- | --- |
-| `colors.label` | The dark block behind the words |
+| `colors.bar` | The whole bar's background, or `null` for the app's own |
+| `colors.barText` | The words and button outlines on a filled bar |
+| `colors.label` | The dark block behind the words, while `bar` is `null` |
 | `colors.labelText` | The words on the dark block |
 | `colors.chats` | The colors a chat can take: block, words, and outline |
 | `logFile` | Where the time log is saved |

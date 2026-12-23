@@ -239,20 +239,25 @@ export const words = (ms: number) => {
 }
 
 const two = (n: number) => String(n).padStart(2, '0')
+const secondsOf = (s: Stretch) => Math.floor((s.end - s.start) / 1000)
+const exact = (seconds: number) =>
+  [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60].map(two).join(':')
+
+/** All the entries together as hh:mm:ss, adding up exactly as the entries read. */
+export const total = (log: Stretch[]) => exact(log.reduce((sum, s) => sum + secondsOf(s), 0))
 const day = (d: Date) =>
   `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`
-const time = (d: Date) => `${two(d.getHours())}:${two(d.getMinutes())}`
+const time = (d: Date) => `${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}`
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const spokenDay = (d: Date) => `${MONTHS[d.getMonth()]} ${d.getDate()}`
 const spokenTime = (d: Date) =>
   `${d.getHours() % 12 || 12}:${two(d.getMinutes())} ${d.getHours() < 12 ? 'AM' : 'PM'}`
 
-/** "Website, 10m, Dec 22, 6:50 PM to 7:00 PM"; by hand, its kind and day. */
+/** "Website, 00:10:00, Dec 22, 6:50 PM to 7:00 PM"; by hand, its kind and day. */
 export const describe = (s: Stretch) => {
   const from = new Date(s.start)
   const to = new Date(s.end)
-  // Rounded as the log file rounds, so both show the same minutes.
-  const length = words(Math.round((s.end - s.start) / MINUTE) * MINUTE)
+  const length = exact(secondsOf(s))
 
   return s.kind === undefined
     ? `${s.job}, ${length}, ${spokenDay(from)}, ${spokenTime(from)} to ${spokenTime(to)}`
@@ -265,17 +270,17 @@ const cell = (s: string) =>
 
 export const csv = (log: Stretch[]) =>
   [
-    'Job,Type,Start date,Start,End date,End,Minutes,How recorded',
+    'Job,Type,Start date,Start,End date,End,Time (hh:mm:ss),How recorded',
     ...newestFirst(log).reverse().map(s => {
       const from = new Date(s.start)
       const to = new Date(s.end)
-      const minutes = Math.round((s.end - s.start) / MINUTE)
+      const length = exact(secondsOf(s))
 
       // Only the length of time added by hand is known, so no made-up hours.
       return (
         s.kind === undefined
-          ? [cell(s.job), 'Clocked work', day(from), time(from), day(to), time(to), minutes, 'Clock']
-          : [cell(s.job), cell(s.kind), day(to), '', '', '', minutes, 'Added by hand']
+          ? [cell(s.job), 'Clocked work', day(from), time(from), day(to), time(to), length, 'Clock']
+          : [cell(s.job), cell(s.kind), day(to), '', '', '', length, 'Added by hand']
       ).join(',')
     }),
   ].join('\n') + '\n'

@@ -1,6 +1,6 @@
 import { expect, mock, test } from 'claude-code/testing'
 
-import { EMPTY_BOOK, clockOf, inChat, parseLength, pause, pauseOthers, removeEntry, settle, start, viewOf, words } from './clock'
+import { EMPTY_BOOK, clockOf, inChat, parseLength, pause, pauseOthers, removeEntry, settle, start, total, viewOf, words } from './clock'
 import { SETTINGS } from '../settings'
 
 const BAND = {
@@ -49,7 +49,7 @@ test('walking away pauses it, back at the last activity', async ($, on) => {
   expect(await t.has('resume')).toBe(true)
   expect(await t.has('count')).toBe(true)
   expect(t.toasts.length).toBe(1)
-  expect(t.files[LOG]).toMatch(new RegExp(`"Website",Clocked work,.*,${HALF},Clock\n$`))
+  expect(t.files[LOG]).toMatch(new RegExp(`"Website",Clocked work,.*,00:${String(HALF).padStart(2, '0')}:00,Clock\n$`))
   await t.ui.press({ key: 'resume' })
   expect(await t.has('pause')).toBe(true)
   await t.ui.unmount()
@@ -115,7 +115,7 @@ test('a call is added by hand, and the gap is not offered twice', async ($, on) 
   await t.ui.input({ key: 'length', text: '1h 15m' })
   expect(await t.has('count')).toBe(false)
   expect((await t.ui.find({ type: 'Text', text: /Website/ }))?.text).toMatch(/1h 15m/)
-  expect(t.files[LOG]).toMatch(/"Website",".*",[\d-]+,,,,75,Added by hand\n$/)
+  expect(t.files[LOG]).toMatch(/"Website",".*",[\d-]+,,,,01:15:00,Added by hand\n$/)
   await t.ui.press({ key: 'outside' })
   await t.ui.press({ key: 'undo' })
   expect(t.files[LOG]).not.toMatch(/Added by hand/)
@@ -159,13 +159,13 @@ test('an entry leaves the log only after a yes, and the job goes with its last o
   await t.ui.press({ key: 'pause' })
   await t.ui.press({ key: 'log' })
   await t.ui.press({ key: 'pick:0' })
-  expect(await t.ui.find({ type: 'Text', text: /Practice, 5m/ })).toBeDefined()
+  expect(await t.ui.find({ type: 'Text', text: /Practice, 00:05:00/ })).toBeDefined()
   await t.ui.press({ key: 'keep-entry' })
-  expect(file()).toMatch(/,5,Clock/)
+  expect(file()).toMatch(/,00:05:00,Clock/)
   await t.ui.press({ key: 'pick:0' })
   await t.ui.press({ key: 'remove-entry' })
-  expect(file()).not.toMatch(/,5,Clock/)
-  expect(file()).toMatch(/,3,Clock/)
+  expect(file()).not.toMatch(/,00:05:00,Clock/)
+  expect(file()).toMatch(/,00:03:00,Clock/)
   await t.ui.press({ key: 'pick:0' })
   await t.ui.press({ key: 'remove-entry' })
   expect(file()).not.toMatch(/Practice/)
@@ -182,7 +182,7 @@ test('removing an old entry while the clock runs keeps it running, and pages tur
   await t.ui.press({ key: 'log' })
   await t.ui.press({ key: 'older' })
   await t.ui.press({ key: 'pick:0' })
-  expect(await t.ui.find({ type: 'Text', text: /Job 1, 1m/ })).toBeDefined()
+  expect(await t.ui.find({ type: 'Text', text: /Job 1, 00:01:00/ })).toBeDefined()
   await t.ui.press({ key: 'remove-entry' })
   expect(await t.has('pick:3')).toBe(true)
   expect(await t.has('older')).toBe(false)
@@ -218,8 +218,8 @@ test('a clock in another chat is its own: this chat starts, and can pause it', a
   await t.ui.press({ key: 'pause-others' })
   expect(await t.has('pause-others')).toBe(false)
   const file = t.files[LOG]
-  expect(file).toMatch(/"Website",Clocked work,.*,10,Clock/)
-  expect(file).toMatch(/"Coaching",Clocked work,.*,10,Clock/)
+  expect(file).toMatch(/"Website",Clocked work,.*,00:10:00,Clock/)
+  expect(file).toMatch(/"Coaching",Clocked work,.*,00:10:00,Clock/)
   await t.ui.unmount()
 })
 
@@ -231,7 +231,7 @@ test('a message here does not keep a clock in another chat alive', async ($, on)
   await t.clock.advance(6 * MIN)
   expect(await t.has('pause')).toBe(true)
   expect(await t.has('pause-others')).toBe(false)
-  expect(t.files[LOG]).toMatch(/"Coaching",Clocked work,.*,5,Clock/)
+  expect(t.files[LOG]).toMatch(/"Coaching",Clocked work,.*,00:05:00,Clock/)
   await t.ui.unmount()
 })
 
@@ -274,8 +274,8 @@ test('starting beside another job asks, and both can keep their full time', asyn
   await t.clock.advance(5 * MIN)
   await t.ui.press({ key: 'pause-others' })
   await t.ui.press({ key: 'pause' })
-  expect(t.files[LOG]).toMatch(/"Website",Clocked work,.*,10,Clock/)
-  expect(t.files[LOG]).toMatch(/"Coaching",Clocked work,.*,10,Clock/)
+  expect(t.files[LOG]).toMatch(/"Website",Clocked work,.*,00:10:00,Clock/)
+  expect(t.files[LOG]).toMatch(/"Coaching",Clocked work,.*,00:10:00,Clock/)
   await t.ui.unmount()
 })
 
@@ -326,7 +326,7 @@ test('finishing a job saves its time and turns this chat off, running or paused'
   await t.ui.press({ key: 'color' })
   await t.clock.advance(5 * MIN)
   await t.ui.press({ key: 'finish' })
-  expect(t.files[LOG]).toMatch(/"Website",Clocked work,.*,5,Clock/)
+  expect(t.files[LOG]).toMatch(/"Website",Clocked work,.*,00:05:00,Clock/)
   expect(await t.has('new')).toBe(true)
   expect(await t.has('resume')).toBe(false)
   await t.ui.press({ key: 'new' })
@@ -357,12 +357,16 @@ const contrast = (a: string, b: string) => {
 }
 
 test('settings: the colors can be read in light and dark mode', () => {
-  const { label, labelText, chats } = SETTINGS.colors
+  const { bar, barText, label, labelText, chats } = SETTINGS.colors
   expect(chats.length).toBeGreaterThan(0)
-  for (const color of [label, labelText, ...chats.flatMap(one => Object.values(one))]) {
+  for (const color of [...(bar === null ? [] : [bar]), barText, label, labelText, ...chats.flatMap(one => Object.values(one))]) {
     expect(color).toMatch(/^#[0-9a-f]{6}$/i)
   }
   expect(contrast(label, labelText)).toBeGreaterThan(4.5)
+  if (bar !== null) {
+    expect(contrast(bar, barText)).toBeGreaterThan(4.5)
+    for (const { fill } of chats) expect(contrast(bar, fill)).toBeGreaterThan(2.5)
+  }
   for (const { fill, text, outline } of chats) {
     expect(contrast(fill, text)).toBeGreaterThan(4.5)
     expect(contrast(outline, '#FFFFFF')).toBeGreaterThan(2)
@@ -374,4 +378,19 @@ test('settings: the pause and the outside-work names make sense', () => {
   expect(PAUSE >= 15 && PAUSE <= 200).toBe(true)
   expect(SETTINGS.outsideWork.length).toBeGreaterThan(0)
   expect(new Set(SETTINGS.outsideWork).size).toBe(SETTINGS.outsideWork.length)
+})
+
+test('the log shows exact time and a total that adds up, on every page', async ($, on) => {
+  const now = 1_800_000_000_000
+  const log = [59_900, 61_000, 3_600_000, 1_000, 2_000].map((ms, i) => ({ job: `Job ${i}`, start: now - (i + 2) * 7_200_000, end: now - (i + 2) * 7_200_000 + ms }))
+  expect(total(log)).toBe('01:02:03')
+  const t = await boot($, on, { 'clocks': { log, chats: {} } })
+  await t.ui.press({ key: 'log' })
+  expect(await t.ui.find({ type: 'Text', text: /Job 0, 00:00:59/ })).toBeDefined()
+  expect((await t.ui.find({ type: 'Text', text: /Total/ }))?.text).toMatch(/01:02:03/)
+  await t.ui.press({ key: 'older' })
+  expect((await t.ui.find({ type: 'Text', text: /Total/ }))?.text).toMatch(/01:02:03/)
+  await t.ui.press({ key: 'close-log' })
+  expect(await t.ui.find({ type: 'Text', text: /Total/ })).toBeUndefined()
+  await t.ui.unmount()
 })
