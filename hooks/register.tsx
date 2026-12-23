@@ -13,15 +13,13 @@ const KEY = 'clocks'
 const PAGE = 4
 const COLORS = SETTINGS.colors
 const LOOKS = COLORS.chats
-/** The color circle's size in pixels. Its thin ring keeps it visible on any bar. */
-const DOT = 18
-const dot = (fill: string) =>
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 18 18" width="${DOT}" height="${DOT}"><circle cx="9" cy="9" r="7.75" fill="${fill}" stroke="${COLORS.bar === null ? COLORS.label : COLORS.barText}" stroke-width="1.5"/></svg>`
 const PEOPLE = ['composer', 'bridge', 'sdk', 'unclassified']
 
 const view = atom({ plugin: 'job-clock', key: 'view' } as const, null)
 const isNaming = atom({ plugin: 'job-clock', key: 'isNaming' } as const, false)
 const isHidden = atom({ plugin: 'job-clock', key: 'isHidden' } as const, false)
+/** The person said this chat needs no clock; /clock brings it back. */
+const isOff = atom({ plugin: 'job-clock', key: 'isOff' } as const, false)
 const isAskingBreak = atom({ plugin: 'job-clock', key: 'isAskingBreak' } as const, false)
 const isAskingOverlap = atom({ plugin: 'job-clock', key: 'isAskingOverlap' } as const, false)
 const outside = atom({ plugin: 'job-clock', key: 'outside' } as const, null)
@@ -81,6 +79,7 @@ const act = async ($: EngineInterface, fn: Step) => {
   await change($, fn)
   await update($, isNaming, () => false)
   await update($, isHidden, () => false)
+  await update($, isOff, () => false)
   await update($, isAskingBreak, () => false)
   await update($, isAskingOverlap, () => false)
   await update($, outside, () => null)
@@ -92,6 +91,11 @@ const begin = async ($: EngineInterface, name: string) => {
   await act($, (c, at, others) => start(c, name, at, others))
   const now = await read($, view)
   await update($, isAskingOverlap, () => now?.isRunning === true && now.others.some(one => one !== now.job))
+}
+
+const dismiss = async ($: EngineInterface) => {
+  await update($, isOff, () => true)
+  $.ui.toast('Clock hidden in this chat. Type /clock to bring it back.')
 }
 
 const remove = async ($: EngineInterface, entry: Stretch, page: number) => {
@@ -134,8 +138,15 @@ export const register: Register = on => {
     await update($, isHidden, () => false)
     await check($)
     $.clock.every(30_000, () => check($))
+    await $.command.register({ name: 'clock', description: 'Bring the job clock back in this chat' })
 
     return next(e)
+  })
+
+  on('command.run', { command: 'clock' }, async $ => {
+    await update($, isOff, () => false)
+
+    return { text: 'The job clock is showing above your message box.' }
   })
 
   on('prompt.submit', async ($, e, next) => {
@@ -168,6 +179,7 @@ export const register: Register = on => {
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     const now = await read($, view)
     if (e.props.hasSurvey || now === null) return next(e)
+    if (!now.isRunning && (await read($, isOff))) return next(e)
 
     const ui = $.ui.resolve(e)
     const { Box, Button, Input, Text } = ui
@@ -244,7 +256,16 @@ export const register: Register = on => {
         plain
         onPress={() => change($, c => ({ ...c, color: ((c.color ?? 0) + 1) % LOOKS.length }))}
       >
-        {'Svg' in ui ? <ui.Svg source={dot(look.fill)} alt="" width={DOT} height={DOT} /> : <Text color={look.fill}>●</Text>}
+        {e.surface === 'terminal' ? (
+          <Text color={look.fill}>●</Text>
+        ) : (
+          <Box
+            backgroundColor={bar ?? COLORS.label} borderStyle="round" borderColor={bar === null ? COLORS.label : barText}
+            paddingX="sm" paddingY={0}
+          >
+            <Text color={look.fill}>●</Text>
+          </Box>
+        )}
       </Button>
     )
     const finishButton = () => <Button key="finish" label="Finish job" onPress={() => act($, finish)} {...chrome}>{face('Finish job')}</Button>
@@ -457,6 +478,7 @@ export const register: Register = on => {
           )}
           {addButton()}
           {logButton()}
+          <Button key="off" label="Not needed" onPress={() => dismiss($)} {...chrome}>{face('Not needed')}</Button>
           {elsewhere()}
         </Box>
       )

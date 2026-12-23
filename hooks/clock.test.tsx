@@ -23,6 +23,7 @@ const boot = async ($: any, on: any, entries = {}) => {
   const files: Record<string, string> = {}
   const toasts: string[] = []
   on('session.start', (_: any, e: any) => ({ cwd: e.cwd }))
+  on('command.register', () => ({ value: { command: 'clock' } }))
   on('session.root', () => ({ value: '/os' }))
   on('session.id', () => ({ value: 'here' }))
   mock.env(on, { HOME: '/home/me' })
@@ -261,8 +262,8 @@ test('a check that changes nothing stores nothing', () => {
   expect(inChat(book, 'a', T0 + MIN, settle)).toBe(book)
 })
 
-/** The color of the circle, read from its drawing. */
-const shadeOf = async (ui: any) => /fill="(#\w+)"/.exec((await ui.find({ type: 'Svg' }))?.props?.source)?.[1]
+/** The color of the circle. */
+const shadeOf = async (ui: any) => (await ui.find({ type: 'Text', text: /^●$/ }))?.props?.color
 const coaching = () => ({ 'clocks': { log: [], chats: { other: seat('Coaching', T0) } } })
 
 test('starting beside another job asks, and both can keep their full time', async ($, on) => {
@@ -392,5 +393,20 @@ test('the log shows exact time and a total that adds up, on every page', async (
   expect((await t.ui.find({ type: 'Text', text: /Total/ }))?.text).toMatch(/01:02:03/)
   await t.ui.press({ key: 'close-log' })
   expect(await t.ui.find({ type: 'Text', text: /Total/ })).toBeUndefined()
+  await t.ui.unmount()
+})
+
+test('a chat that needs no clock hides it, and /clock brings it back', async ($, on) => {
+  const t = await boot($, on)
+  await t.ui.press({ key: 'off' })
+  expect(await t.has('new')).toBe(false)
+  expect(t.toasts.join()).toMatch(/\/clock/)
+  await t.say('an ordinary message')
+  await t.clock.advance(31 * MIN)
+  expect(await t.has('new')).toBe(false)
+  await $.command.run({ command: 'clock', args: '', origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 100 } } as any)
+  await t.begin('Website')
+  expect(await t.has('off')).toBe(false)
+  expect(await t.has('pause')).toBe(true)
   await t.ui.unmount()
 })

@@ -13,6 +13,8 @@ long you spend on each job.
 - **Pauses itself** after 30 minutes without activity, and does not count the
   time you were away. If you were working elsewhere, one click adds it back.
 - **Notices breaks.** Say "taking a break" and it asks whether to stop the clock.
+- **Stays out of the way.** Click **Not needed** to hide it in one chat, and type
+  `/clock` to bring it back.
 - **Counts outside work**, such as client calls, that you add by hand.
 - **Shows exact time.** Open **Time log** to see each entry to the second, with a
   total at the end, and to remove mistakes.
