@@ -3,6 +3,10 @@
 A small clock that sits above your message box in Claude Code and tracks how
 long you spend on each job.
 
+![The job clock in its starter colors, in green and gold, and in navy and coral. Each shows a running job with buttons to pause, finish, or switch jobs, add outside work, and open the time log and help.](images/preview.png)
+
+*An illustration. The bottom two are examples of brand colors.*
+
 - **Start, pause, switch, and finish jobs** with a click.
 - **Explains itself.** Click **Help** to see what each button does.
 - **Gives each chat its own clock.** Run as many as you like at once, and pause
