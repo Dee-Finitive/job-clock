@@ -25,19 +25,25 @@ Your time stays on your computer. The clock sends nothing anywhere.
 
 ## Install
 
-You need an up-to-date Claude Code. In a terminal, start `claude`, then paste:
+You need an up-to-date Claude Code. Paste this into a chat in the desktop app's
+Code tab:
+
+> Install the job-clock plugin for me from the GitHub marketplace
+> Dee-Finitive/job-clock, using the claude plugin install command in the terminal.
+
+Then quit and reopen Claude. You can do this from any folder: the clock shows up
+in every project on that computer.
+
+If you use Claude Code in a terminal instead, start `claude` and paste this. Then
+answer `y` to add the marketplace, and press Enter to install it for yourself.
 
 ```
 /plugin install job-clock --marketplace Dee-Finitive/job-clock
 ```
 
-Answer `y` to add the marketplace, then press Enter to install it for yourself.
-
-In the desktop app, click **+** next to the message box, then **Plugins**, then
-**Add marketplace**. Enter `Dee-Finitive/job-clock`, then add the plugin.
-
 Click **Start a job** on the bar and type a name. Leave private client details
-out of job names, because they are saved in the log file.
+out of job names, because they are saved in the log file. Click **Help** to see
+what each button does.
 
 ## Make it match your brand
 
@@ -46,23 +52,27 @@ and the colored dot switches between them.
 
 **Want your own colors anyway?** Tell Claude the colors or mood you like, such as
 "soft purples" or "earthy and calm", and ask it to choose a set that's easy to
-read. Then follow the steps below with those colors.
+read. Use those in the steps below.
 
-1. **Fork this repository** on GitHub. A fork is your own copy, so later updates
-   here never overwrite your branding.
-2. **Clone your fork** and open that folder in Claude Code.
-3. **Paste this to Claude**, with your details filled in:
+**Start in the right folder.** Open the chat in the folder where your business
+and brand files live, so Claude can find your colors. Then paste this:
 
-   > Customize this job clock by editing settings.ts only. My brand colors are
-   > [colors], one for each chat color. Fill the bar with [color, or "leave it
-   > as it is"]. Save my time log at [file path]. My types of outside work are
-   > [list]. Pause after [number] minutes. Then run
-   > `claude plugin test .` and fix any setting that fails.
+> Make me my own version of the job-clock plugin in my brand colors.
+>
+> 1. Look through this folder for my brand colors. If I have more than one brand,
+>    ask me which to use. If you can't find the color codes, tell me. Don't guess.
+> 2. Clone https://github.com/Dee-Finitive/job-clock into a permanent folder
+>    called my-job-clock in my home folder.
+> 3. Edit only settings.ts. Use my main brand colors for the dot, and fill the bar
+>    with my dark or background color. Pick text colors that are easy to read.
+> 4. Run "claude plugin test" on that folder and fix any setting that fails.
+> 5. Show me the colors and where you found them, and wait for my OK.
+> 6. Then uninstall the original job-clock with --keep-data if it is installed,
+>    remove its marketplace, add my folder as the marketplace, and install
+>    job-clock from it.
 
-4. **Commit and push** the change to your fork.
-5. **Install from your fork** with the command above, using your own GitHub name.
-   If you already installed the original, uninstall it and remove its marketplace
-   first, because both use the same name.
+Then quit and reopen Claude. Keep the my-job-clock folder, because your clock is
+installed from it.
 
 Prefer to do it by hand? Everything is in [settings.ts](settings.ts):
 
@@ -78,6 +88,17 @@ Prefer to do it by hand? Everything is in [settings.ts](settings.ts):
 | `pauseAfterMinutes` | Minutes without activity before it pauses |
 
 The tests check that your colors are easy to read in light and dark mode.
+
+## Update
+
+Paste this into a chat, then quit and reopen Claude. Your time log and your
+colors stay.
+
+> Update my job-clock plugin to the latest version. If I have my own copy in a
+> my-job-clock folder, pull the latest changes from GitHub into it first and keep
+> my colors in settings.ts. Then run "claude plugin marketplace update job-clock"
+> and "claude plugin update job-clock@job-clock". Tell me which version I end up
+> with.
 
 ## Good to know
 
