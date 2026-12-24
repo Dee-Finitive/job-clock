@@ -410,3 +410,24 @@ test('a chat that needs no clock hides it, and /clock brings it back', async ($,
   expect(await t.has('pause')).toBe(true)
   await t.ui.unmount()
 })
+
+test('Help explains every button on the bar, and hides again', async ($, on) => {
+  const t = await boot($, on, coaching())
+  const told = async (names: string[]) => {
+    const text = (await t.ui.find({ key: 'tips' }))?.text ?? ''
+    for (const name of names) expect(text).toContain(`${name}:`)
+    expect(text.split(':').length - 1).toBe(names.length)
+  }
+  expect(await t.has('tips')).toBe(false)
+  await t.ui.press({ key: 'help' })
+  await told(['Colored dot', 'Start a job', 'Add outside work', 'Not needed', 'Pause that one'])
+  await t.begin('Website')
+  await told(['Count both separately', 'Include it in Coaching', 'Pause Coaching'])
+  await t.ui.press({ key: 'count-both' })
+  await told(['Colored dot', 'Pause', 'Finish job', 'Switch job', 'Add outside work', 'Pause that one'])
+  await t.say('taking a break')
+  await told(['Stop the clock', 'Keep it running'])
+  await t.ui.press({ key: 'help' })
+  expect(await t.has('tips')).toBe(false)
+  await t.ui.unmount()
+})

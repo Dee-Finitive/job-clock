@@ -57,6 +57,7 @@ declare module 'claude-code' {
       isNaming: boolean
       isHidden: boolean
       isOff: boolean
+      isHelping: boolean
       isAskingBreak: boolean
       isAskingOverlap: boolean
       outside: Outside | null

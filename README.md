@@ -4,6 +4,7 @@ A small clock that sits above your message box in Claude Code and tracks how
 long you spend on each job.
 
 - **Start, pause, switch, and finish jobs** with a click.
+- **Explains itself.** Click **Help** to see what each button does.
 - **Gives each chat its own clock.** Run as many as you like at once, and pause
   the others from wherever you are.
 - **Colors each chat.** Click the small circle to change a chat's color, so you
@@ -39,6 +40,13 @@ Click **Start a job** on the bar and type a name. Leave private client details
 out of job names, because they are saved in the log file.
 
 ## Make it match your brand
+
+**No brand colors? You can skip this.** The clock comes with four starter colors,
+and the colored dot switches between them.
+
+**Want your own colors anyway?** Tell Claude the colors or mood you like, such as
+"soft purples" or "earthy and calm", and ask it to choose a set that's easy to
+read. Then follow the steps below with those colors.
 
 1. **Fork this repository** on GitHub. A fork is your own copy, so later updates
    here never overwrite your branding.

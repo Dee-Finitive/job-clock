@@ -20,6 +20,7 @@ const isNaming = atom({ plugin: 'job-clock', key: 'isNaming' } as const, false)
 const isHidden = atom({ plugin: 'job-clock', key: 'isHidden' } as const, false)
 /** The person said this chat needs no clock; /clock brings it back. */
 const isOff = atom({ plugin: 'job-clock', key: 'isOff' } as const, false)
+const isHelping = atom({ plugin: 'job-clock', key: 'isHelping' } as const, false)
 const isAskingBreak = atom({ plugin: 'job-clock', key: 'isAskingBreak' } as const, false)
 const isAskingOverlap = atom({ plugin: 'job-clock', key: 'isAskingOverlap' } as const, false)
 const outside = atom({ plugin: 'job-clock', key: 'outside' } as const, null)
@@ -185,6 +186,7 @@ export const register: Register = on => {
     const { Box, Button, Input, Text } = ui
     const naming = await read($, isNaming)
     const hidden = await read($, isHidden)
+    const helping = await read($, isHelping)
     const asking = await read($, isAskingBreak)
     const overlapping = await read($, isAskingOverlap)
     const { job } = now
@@ -237,20 +239,44 @@ export const register: Register = on => {
       )
     /** In a column a box stretches; this keeps the color to its text. */
     const heading = (text: string) => <Box alignSelf="flex-start">{label(text, 'asks')}</Box>
+    const told: { name: string; text: string }[] = []
+    /** Remembers what a button does, for the list that Help opens. */
+    const tip = (name: string, text: string, button: any) => {
+      told.push({ name, text })
+
+      return button
+    }
+    const helpButton = () => {
+      const name = helping ? 'Hide help' : 'Help'
+
+      return <Button key="help" label={name} onPress={() => update($, isHelping, () => !helping)} {...chrome}>{face(name)}</Button>
+    }
+    /** What each button on the bar does, while Help is open. Call it after the buttons. */
+    const tips = () =>
+      helping && (
+        <Box key="tips" width="100%" flexDirection="column" gap="xs">
+          {told.map(({ name, text }) => (
+            <Box gap="sm" flexWrap="wrap">
+              <Text bold {...plainText}>{name}:</Text>
+              <Text {...quiet}>{text}</Text>
+            </Box>
+          ))}
+        </Box>
+      )
     const named = others.length > 3 ? `${others.slice(0, 3).join(', ')} and ${others.length - 3} more` : others.join(', ')
     /** Clocks in other chats keep running until paused there, or from here. */
     const elsewhere = () =>
       others.length > 0 && (
         <Box gap="sm" flexWrap="wrap" alignItems="center">
           <Text {...quiet}>Also running in other chats: {named}</Text>
-          <Button
+          {tip(others.length === 1 ? 'Pause that one' : 'Pause the others', "Stops the clocks in your other chats. Their time is saved.", <Button
             key="pause-others"
             label={others.length === 1 ? 'Pause that one' : 'Pause the others'}
-            onPress={() => changeBook($, pauseOthers)} {...chrome}>{face(others.length === 1 ? 'Pause that one' : 'Pause the others')}</Button>
+            onPress={() => changeBook($, pauseOthers)} {...chrome}>{face(others.length === 1 ? 'Pause that one' : 'Pause the others')}</Button>)}
         </Box>
       )
     const colorButton = () => (
-      <Button
+      tip("Colored dot", "Changes this clock's color to another one of your brand colors, or the starter colors it came with.", <Button
         key="color"
         label="Change this chat's color"
         plain
@@ -266,18 +292,18 @@ export const register: Register = on => {
             <Text color={look.fill}>●</Text>
           </Box>
         )}
-      </Button>
+      </Button>)
     )
-    const finishButton = () => <Button key="finish" label="Finish job" onPress={() => act($, finish)} {...chrome}>{face('Finish job')}</Button>
+    const finishButton = () => tip("Finish job", "Use this when you're done with the job. It saves your time and turns this chat's clock off.", <Button key="finish" label="Finish job" onPress={() => act($, finish)} {...chrome}>{face('Finish job')}</Button>)
     const logButton = () =>
       entries.length > 0 && (
-        <Button key="log" label="Time log" onPress={() => update($, logView, () => ({ page: 0, picked: null }))} {...chrome}>{face('Time log')}</Button>
+        tip("Time log", "See every entry you've clocked and your total time. You can also remove a mistake.", <Button key="log" label="Time log" onPress={() => update($, logView, () => ({ page: 0, picked: null }))} {...chrome}>{face('Time log')}</Button>)
       )
     const addButton = (name = 'Add outside work') => (
-      <Button
+      tip(name, 'Add time you spent away from Claude that you still want to track, such as a client call.', <Button
         key="outside"
         label={name}
-        onPress={() => update($, outside, () => ({ job, kind: null, error: null }))} {...chrome}>{face(name)}</Button>
+        onPress={() => update($, outside, () => ({ job, kind: null, error: null }))} {...chrome}>{face(name)}</Button>)
     )
 
     if (open !== null && open.picked !== null) {
@@ -421,8 +447,10 @@ export const register: Register = on => {
       return (
         <Box {...row}>
           {label(`Taking a break? Should we stop the clock on ${job}?`, 'asks')}
-          <Button key="stop" label="Stop the clock" onPress={() => act($, pause)} {...chrome}>{face('Stop the clock')}</Button>
-          <Button key="keep" label="Keep it running" onPress={() => act($, touch)} {...chrome}>{face('Keep it running')}</Button>
+          {tip("Stop the clock", "Stops counting while you're away. You can restart it anytime.", <Button key="stop" label="Stop the clock" onPress={() => act($, pause)} {...chrome}>{face('Stop the clock')}</Button>)}
+          {tip("Keep it running", "Keeps counting, because you're still working.", <Button key="keep" label="Keep it running" onPress={() => act($, touch)} {...chrome}>{face('Keep it running')}</Button>)}
+          {helpButton()}
+          {tips()}
         </Box>
       )
     }
@@ -435,19 +463,21 @@ export const register: Register = on => {
         <Box flexDirection="column" {...frame}>
           {heading(`${rivals.length === 1 ? `${first} is` : `${rivals.length} other jobs are`} also running. How should time on ${job} count?`)}
           <Box gap="sm" flexWrap="wrap">
-            <Button key="count-both" label="Count both separately" onPress={() => update($, isAskingOverlap, () => false)} {...chrome}>{face('Count both separately')}</Button>
+            {tip("Count both separately", 'Each job gets its full time, even where they overlap.', <Button key="count-both" label="Count both separately" onPress={() => update($, isAskingOverlap, () => false)} {...chrome}>{face('Count both separately')}</Button>)}
             {rivals.slice(0, 3).map(name => (
-              <Button key={`include:${name}`} label={`Include it in ${name}`} onPress={() => act($, (c, at) => include(c, name, at))} {...chrome}>{face(`Include it in ${name}`)}</Button>
+              tip(`Include it in ${name}`, `Counts this time only once, under ${name}.`, <Button key={`include:${name}`} label={`Include it in ${name}`} onPress={() => act($, (c, at) => include(c, name, at))} {...chrome}>{face(`Include it in ${name}`)}</Button>)
             ))}
-            <Button
+            {tip(rivals.length === 1 ? `Pause ${first}` : 'Pause the others', `Stops the other clock and keeps timing ${job}.`, <Button
               key="only-this"
               label={rivals.length === 1 ? `Pause ${first}` : 'Pause the others'}
               onPress={async () => {
                 await changeBook($, pauseOthers)
                 await update($, isAskingOverlap, () => false)
-              }} {...chrome}>{face(rivals.length === 1 ? `Pause ${first}` : 'Pause the others')}</Button>
+              }} {...chrome}>{face(rivals.length === 1 ? `Pause ${first}` : 'Pause the others')}</Button>)}
+            {helpButton()}
           </Box>
           <Text {...quiet}>Each job gets its full time until you choose.</Text>
+          {tips()}
         </Box>
       )
     }
@@ -457,12 +487,14 @@ export const register: Register = on => {
         <Box {...row}>
           {label(`Clock on: ${job}, ${words(now.totalMs)}`, 'runs')}
           {colorButton()}
-          <Button key="pause" label="Pause" onPress={() => act($, pause)} {...chrome}>{face('Pause')}</Button>
+          {tip("Pause", 'Stops the clock for now. Your time is saved, and you can restart it anytime.', <Button key="pause" label="Pause" onPress={() => act($, pause)} {...chrome}>{face('Pause')}</Button>)}
           {finishButton()}
-          <Button key="switch" label="Switch job" onPress={() => update($, isNaming, () => true)} {...chrome}>{face('Switch job')}</Button>
+          {tip("Switch job", "Enter the next job or task to track. Your time on this one is saved.", <Button key="switch" label="Switch job" onPress={() => update($, isNaming, () => true)} {...chrome}>{face('Switch job')}</Button>)}
           {addButton()}
           {logButton()}
+          {helpButton()}
           {elsewhere()}
+          {tips()}
         </Box>
       )
     }
@@ -472,14 +504,16 @@ export const register: Register = on => {
         <Box {...row}>
           {label('Clock is off')}
           {colorButton()}
-          <Button key="new" label="Start a job" onPress={() => update($, isNaming, () => true)} {...chrome}>{face('Start a job')}</Button>
+          {tip("Start a job", "Enter the name of the job or task you want to track. The clock starts right away.", <Button key="new" label="Start a job" onPress={() => update($, isNaming, () => true)} {...chrome}>{face('Start a job')}</Button>)}
           {job !== null && (
-            <Button key="resume" label={`Resume ${job}`} onPress={() => begin($, job)} {...chrome}>{face(`Resume ${job}`)}</Button>
+            tip(`Resume ${job}`, `Starts the clock again on ${job}. New time adds to the time you already have.`, <Button key="resume" label={`Resume ${job}`} onPress={() => begin($, job)} {...chrome}>{face(`Resume ${job}`)}</Button>)
           )}
           {addButton()}
           {logButton()}
-          <Button key="off" label="Not needed" onPress={() => dismiss($)} {...chrome}>{face('Not needed')}</Button>
+          {tip("Not needed", 'Hides the clock in this chat. Type /clock to bring it back.', <Button key="off" label="Not needed" onPress={() => dismiss($)} {...chrome}>{face('Not needed')}</Button>)}
+          {helpButton()}
           {elsewhere()}
+          {tips()}
         </Box>
       )
     }
@@ -491,16 +525,18 @@ export const register: Register = on => {
           'asks',
         )}
         {colorButton()}
-        <Button key="resume" label="Restart clock" onPress={() => begin($, job)} {...chrome}>{face('Restart clock')}</Button>
+        {tip("Restart clock", 'Starts the clock again on this job. New time adds to the time you already have.', <Button key="resume" label="Restart clock" onPress={() => begin($, job)} {...chrome}>{face('Restart clock')}</Button>)}
         {now.gapMs > 0 && (
-          <Button key="count" label={`I was still working (+${words(now.gapMs)})`} onPress={() => act($, countGap)} {...chrome}>{face(`I was still working (+${words(now.gapMs)})`)}</Button>
+          tip(`I was still working (+${words(now.gapMs)})`, 'Adds back the time since the clock paused, and keeps counting.', <Button key="count" label={`I was still working (+${words(now.gapMs)})`} onPress={() => act($, countGap)} {...chrome}>{face(`I was still working (+${words(now.gapMs)})`)}</Button>)
         )}
         {addButton()}
         {logButton()}
-        <Button key="switch" label="Different job" onPress={() => update($, isNaming, () => true)} {...chrome}>{face('Different job')}</Button>
+        {tip("Different job", "Enter another job or task to track. Your time on this one is already saved.", <Button key="switch" label="Different job" onPress={() => update($, isNaming, () => true)} {...chrome}>{face('Different job')}</Button>)}
         {finishButton()}
-        <Button key="later" label="Not now" onPress={() => update($, isHidden, () => true)} {...chrome}>{face('Not now')}</Button>
+        {tip("Not now", 'Puts this question away. You can still resume the job later.', <Button key="later" label="Not now" onPress={() => update($, isHidden, () => true)} {...chrome}>{face('Not now')}</Button>)}
+        {helpButton()}
         {elsewhere()}
+        {tips()}
       </Box>
     )
   })
